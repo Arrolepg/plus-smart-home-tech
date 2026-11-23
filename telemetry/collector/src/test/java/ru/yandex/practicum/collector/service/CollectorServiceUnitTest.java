@@ -72,6 +72,7 @@ public class CollectorServiceUnitTest {
 
         assertAll(
                 () -> assertThat(event.getHubId()).isEqualTo(HUB_ID),
+                () -> assertThat(event.getTimestamp()).isEqualTo(TIMESTAMP),
                 () -> assertThat(event.getPayload()).isInstanceOf(DeviceRemovedEventAvro.class),
                 () -> assertThat(((DeviceRemovedEventAvro) event.getPayload()).getId()).isEqualTo(DEVICE_ID)
         );
@@ -104,6 +105,8 @@ public class CollectorServiceUnitTest {
 
         assertAll(
                 () -> assertThat(event.getId()).isEqualTo(SENSOR_ID),
+                () -> assertThat(event.getHubId()).isEqualTo(HUB_ID),
+                () -> assertThat(event.getTimestamp()).isEqualTo(TIMESTAMP),
                 () -> assertThat(event.getPayload()).isInstanceOf(SwitchSensorEventAvro.class),
                 () -> assertThat(((SwitchSensorEventAvro) event.getPayload()).getState()).isFalse()
         );
@@ -111,25 +114,9 @@ public class CollectorServiceUnitTest {
     }
 
     @Test
-    void testCollectHubEventWithNotSendingSensorEvent() {
-        collectorService.collectHubEvent(createDeviceAddedEvent());
-
-        verify(kafkaEventProducer).sendHubEvent(eq(HUB_ID), any(SpecificRecordBase.class));
-        verify(kafkaEventProducer, never()).sendSensorEvent(anyString(), any());
-    }
-
-    @Test
-    void testCollectSensorEventWithNotSendingHubEvent() {
-        collectorService.collectSensorEvent(createMotionSensorEvent());
-
-        verify(kafkaEventProducer).sendSensorEvent(eq(HUB_ID), any(SpecificRecordBase.class));
-        verify(kafkaEventProducer, never()).sendHubEvent(anyString(), any());
-    }
-
-    @Test
     void testCollectHubEventWithProducerException() {
         doThrow(new SerializationException("Serialization error"))
-                .when(kafkaEventProducer).sendHubEvent(anyString(), any());
+                .when(kafkaEventProducer).sendHubEvent(anyString(), any(Instant.class), any());
 
         assertThatThrownBy(() -> collectorService.collectHubEvent(createDeviceAddedEvent()))
                 .isInstanceOf(SerializationException.class);
@@ -138,7 +125,7 @@ public class CollectorServiceUnitTest {
     @Test
     void testCollectSensorEventWithProducerException() {
         doThrow(new SerializationException("Serialization error"))
-                .when(kafkaEventProducer).sendSensorEvent(anyString(), any());
+                .when(kafkaEventProducer).sendSensorEvent(anyString(), any(Instant.class), any());
 
         assertThatThrownBy(() -> collectorService.collectSensorEvent(createMotionSensorEvent()))
                 .isInstanceOf(SerializationException.class);
@@ -146,15 +133,17 @@ public class CollectorServiceUnitTest {
 
     private SpecificRecordBase captureHubEvent() {
         ArgumentCaptor<SpecificRecordBase> captor = ArgumentCaptor.forClass(SpecificRecordBase.class);
-        verify(kafkaEventProducer).sendHubEvent(eq(HUB_ID), captor.capture());
-        verify(kafkaEventProducer, never()).sendSensorEvent(anyString(), any());
+
+        verify(kafkaEventProducer).sendHubEvent(eq(HUB_ID), eq(TIMESTAMP), captor.capture());
+        verify(kafkaEventProducer, never()).sendSensorEvent(anyString(), any(), any());
         return captor.getValue();
     }
 
     private SpecificRecordBase captureSensorEvent() {
         ArgumentCaptor<SpecificRecordBase> captor = ArgumentCaptor.forClass(SpecificRecordBase.class);
-        verify(kafkaEventProducer).sendSensorEvent(eq(HUB_ID), captor.capture());
-        verify(kafkaEventProducer, never()).sendHubEvent(anyString(), any());
+
+        verify(kafkaEventProducer).sendSensorEvent(eq(HUB_ID), eq(TIMESTAMP), captor.capture());
+        verify(kafkaEventProducer, never()).sendHubEvent(anyString(), any(), any());
         return captor.getValue();
     }
 

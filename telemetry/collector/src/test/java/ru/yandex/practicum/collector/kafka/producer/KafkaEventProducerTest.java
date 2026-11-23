@@ -5,11 +5,15 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.apache.avro.specific.SpecificRecordBase;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.errors.SerializationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
@@ -18,19 +22,14 @@ import org.springframework.kafka.support.SendResult;
 import ru.yandex.practicum.collector.kafka.properties.CollectorKafkaProperties;
 import ru.yandex.practicum.kafka.telemetry.event.MotionSensorEventAvro;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class KafkaEventProducerTest {
@@ -43,6 +42,9 @@ public class KafkaEventProducerTest {
 
     @Mock
     private KafkaTemplate<String, SpecificRecordBase> kafkaTemplate;
+
+    @Captor
+    private ArgumentCaptor<ProducerRecord<String, SpecificRecordBase>> recordArgumentCaptor;
 
     private KafkaEventProducer kafkaEventProducer;
 
@@ -58,10 +60,10 @@ public class KafkaEventProducerTest {
     void testSendHubEventWithCorrectTopicAndKey() {
         mockSuccessSend();
 
-        kafkaEventProducer.sendHubEvent(HUB_ID, event);
+        kafkaEventProducer.sendHubEvent(HUB_ID, Instant.now(), event);
 
-        verify(kafkaTemplate).send(eq(HUBS_TOPIC), eq(HUB_ID), eq(event));
-        verify(kafkaTemplate, never()).send(eq(SENSORS_TOPIC), anyString(), any());
+        verify(kafkaTemplate).send(recordArgumentCaptor.capture());
+        assertRecord(recordArgumentCaptor.getValue(), HUBS_TOPIC, event);
         verifyNoMoreInteractions(kafkaTemplate);
     }
 
@@ -69,10 +71,10 @@ public class KafkaEventProducerTest {
     void testSendSensorEventWithCorrectTopicAndKey() {
         mockSuccessSend();
 
-        kafkaEventProducer.sendSensorEvent(HUB_ID, event);
+        kafkaEventProducer.sendSensorEvent(HUB_ID, Instant.now(), event);
 
-        verify(kafkaTemplate).send(eq(SENSORS_TOPIC), eq(HUB_ID), eq(event));
-        verify(kafkaTemplate, never()).send(eq(HUBS_TOPIC), anyString(), any());
+        verify(kafkaTemplate).send(recordArgumentCaptor.capture());
+        assertRecord(recordArgumentCaptor.getValue(), SENSORS_TOPIC, event);
         verifyNoMoreInteractions(kafkaTemplate);
     }
 
@@ -82,11 +84,14 @@ public class KafkaEventProducerTest {
         KafkaEventProducer producer = new KafkaEventProducer(kafkaTemplate,
                 createProperties("s.custom.v1", "h.custom.v1"));
 
-        producer.sendSensorEvent(HUB_ID, event);
-        producer.sendHubEvent(HUB_ID, event);
+        producer.sendSensorEvent(HUB_ID, Instant.now(), event);
+        producer.sendHubEvent(HUB_ID, Instant.now(), event);
 
-        verify(kafkaTemplate).send(eq("s.custom.v1"), eq(HUB_ID), eq(event));
-        verify(kafkaTemplate).send(eq("h.custom.v1"), eq(HUB_ID), eq(event));
+        verify(kafkaTemplate, times(2)).send(recordArgumentCaptor.capture());
+        List<ProducerRecord<String, SpecificRecordBase>> records = recordArgumentCaptor.getAllValues();
+
+        assertRecord(records.get(0), "s.custom.v1", event);
+        assertRecord(records.get(1), "h.custom.v1", event);
         verifyNoMoreInteractions(kafkaTemplate);
     }
 
@@ -96,7 +101,7 @@ public class KafkaEventProducerTest {
         try {
             mockSuccessSend();
 
-            kafkaEventProducer.sendHubEvent(HUB_ID, event);
+            kafkaEventProducer.sendHubEvent(HUB_ID, Instant.now(), event);
 
             assertThat(appender.list)
                     .anyMatch(entry -> entry.getLevel() == Level.DEBUG
@@ -109,23 +114,24 @@ public class KafkaEventProducerTest {
 
     @Test
     void testSendWithBrokerErrorDoesNotThrow() {
-        when(kafkaTemplate.send(anyString(), anyString(), any()))
+        when(kafkaTemplate.send(anyProducerRecord()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException(BROKER_ERROR)));
 
-        assertThatCode(() -> kafkaEventProducer.sendHubEvent(HUB_ID, event))
+        assertThatCode(() -> kafkaEventProducer.sendHubEvent(HUB_ID, Instant.now(), event))
                 .doesNotThrowAnyException();
 
-        verify(kafkaTemplate).send(eq(HUBS_TOPIC), eq(HUB_ID), eq(event));
+        verify(kafkaTemplate).send(recordArgumentCaptor.capture());
+        assertRecord(recordArgumentCaptor.getValue(), HUBS_TOPIC, event);
     }
 
     @Test
     void testSendWithBrokerErrorLogsError() {
         ListAppender<ILoggingEvent> appender = attachAppender(Level.ERROR);
         try {
-            when(kafkaTemplate.send(anyString(), anyString(), any()))
+            when(kafkaTemplate.send(anyProducerRecord()))
                     .thenReturn(CompletableFuture.failedFuture(new RuntimeException(BROKER_ERROR)));
 
-            kafkaEventProducer.sendHubEvent(HUB_ID, event);
+            kafkaEventProducer.sendHubEvent(HUB_ID, Instant.now(), event);
 
             assertThat(appender.list)
                     .anyMatch(entry -> entry.getLevel() == Level.ERROR
@@ -138,11 +144,21 @@ public class KafkaEventProducerTest {
 
     @Test
     void testSendWithSerializationErrorThrowsSynchronously() {
-        when(kafkaTemplate.send(anyString(), anyString(), any()))
+        when(kafkaTemplate.send(anyProducerRecord()))
                 .thenThrow(new SerializationException("Serialization error"));
 
-        assertThatThrownBy(() -> kafkaEventProducer.sendSensorEvent(HUB_ID, event))
+        assertThatThrownBy(() -> kafkaEventProducer.sendSensorEvent(HUB_ID, Instant.now(), event))
                 .isInstanceOf(SerializationException.class);
+    }
+
+    private void assertRecord(ProducerRecord<String, SpecificRecordBase> record,
+                              String expectedTopic,
+                              SpecificRecordBase expectedValue) {
+        assertThat(record.topic()).isEqualTo(expectedTopic);
+        assertThat(record.partition()).isNull();
+        assertThat(record.timestamp()).isNotNull();
+        assertThat(record.key()).isEqualTo(HUB_ID);
+        assertThat(record.value()).isEqualTo(expectedValue);
     }
 
     private void mockSuccessSend() {
@@ -150,8 +166,12 @@ public class KafkaEventProducerTest {
         when(metadata.partition()).thenReturn(PARTITION);
         when(metadata.offset()).thenReturn(OFFSET);
         SendResult<String, SpecificRecordBase> result = new SendResult<>(null, metadata);
-        when(kafkaTemplate.send(anyString(), anyString(), any()))
+        when(kafkaTemplate.send(anyProducerRecord()))
                 .thenReturn(CompletableFuture.completedFuture(result));
+    }
+
+    private ProducerRecord<String, SpecificRecordBase> anyProducerRecord() {
+        return ArgumentMatchers.any();
     }
 
     private ListAppender<ILoggingEvent> attachAppender(Level level) {

@@ -3,10 +3,13 @@ package ru.yandex.practicum.collector.kafka.producer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.avro.specific.SpecificRecordBase;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import ru.yandex.practicum.collector.kafka.properties.CollectorKafkaProperties;
+
+import java.time.Instant;
 
 @Slf4j
 @Component
@@ -15,16 +18,24 @@ public class KafkaEventProducer {
     private final KafkaTemplate<String, SpecificRecordBase> kafkaTemplate;
     private final CollectorKafkaProperties kafkaProperties;
 
-    public void sendSensorEvent(String hubId, SpecificRecordBase event) {
-        sendEvent(kafkaProperties.topics().sensors(), hubId, event);
+    public void sendSensorEvent(String hubId, Instant timestamp, SpecificRecordBase event) {
+        sendEvent(kafkaProperties.topics().sensors(), timestamp, hubId, event);
     }
 
-    public void sendHubEvent(String hubId, SpecificRecordBase event) {
-        sendEvent(kafkaProperties.topics().hubs(), hubId, event);
+    public void sendHubEvent(String hubId, Instant timestamp, SpecificRecordBase event) {
+        sendEvent(kafkaProperties.topics().hubs(), timestamp, hubId, event);
     }
 
-    private void sendEvent(String topic, String key, SpecificRecordBase event) {
-        kafkaTemplate.send(topic, key, event)
+    private void sendEvent(String topic, Instant timestamp, String key, SpecificRecordBase event) {
+        ProducerRecord<String, SpecificRecordBase> record = new ProducerRecord<>(
+                topic,
+                null,
+                timestamp.toEpochMilli(),
+                key,
+                event
+        );
+
+        kafkaTemplate.send(record)
                 .whenComplete(
                         (result, exception) -> {
                             if (exception != null) {

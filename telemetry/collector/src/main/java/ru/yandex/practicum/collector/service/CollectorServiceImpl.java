@@ -17,12 +17,12 @@ public class CollectorServiceImpl implements CollectorService {
     @Override
     public void collectSensorEvent(SensorEvent sensorEvent) {
         SensorEventAvro sensorEventAvro = CollectorMapper.toSensorEventAvro(sensorEvent);
-        kafkaEventProducer.sendSensorEvent(sensorEvent.getHubId(), sensorEventAvro);
+        kafkaEventProducer.sendSensorEvent(sensorEvent.getHubId(), sensorEvent.getTimestamp(), sensorEventAvro);
     }
 
     @Override
     public void collectHubEvent(HubEvent hubEvent) {
         HubEventAvro hubEventAvro = CollectorMapper.toHubEventAvro(hubEvent);
-        kafkaEventProducer.sendHubEvent(hubEventAvro.getHubId(), hubEventAvro);
+        kafkaEventProducer.sendHubEvent(hubEventAvro.getHubId(), hubEvent.getTimestamp(), hubEventAvro);
     }
 }
