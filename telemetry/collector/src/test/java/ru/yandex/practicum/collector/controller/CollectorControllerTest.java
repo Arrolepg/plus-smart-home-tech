@@ -145,9 +145,9 @@ public class CollectorControllerTest {
         mockMvc.perform(post(API_PREFIX + "/hubs")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpectAll(status().isOk());
+                .andExpectAll(status().isBadRequest());
 
-        assertThat(captureHubEvent().getTimestamp()).isNull();
+        verifyNoInteractions(collectorService);
     }
 
     @Test

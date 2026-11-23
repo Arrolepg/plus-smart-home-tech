@@ -26,6 +26,7 @@ public abstract class HubEvent {
     @NotBlank(message = "The hub id field must be specified")
     private String hubId;
 
+    @NotNull(message = "The timestamp field must be specified")
     private Instant timestamp = Instant.now();
 
     @NotNull(message = "The hub event type field must be specified")
