@@ -18,7 +18,7 @@ public class ScenarioCondition {
     @NotNull(message = "The condition type field must be specified")
     private ConditionType type;
 
-    @NotNull
+    @NotNull(message = "The condition operation field must be specified")
     private ConditionOperation operation;
 
     private Object value;

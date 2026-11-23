@@ -24,6 +24,7 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -203,7 +204,14 @@ public class CollectorControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hubId":"hub-1","name":"ab","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1"}],"actions":[{"sensorId":"device-2"}]}
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "operation":"EQUALS",
+                                                "value":"1"}],
+                                 "actions":[{"sensorId":"device-2",
+                                             "type":"ACTIVATE",
+                                             "value":"1"}]
+                                }
                                 """))
                 .andExpectAll(status().isBadRequest());
 
@@ -216,7 +224,11 @@ public class CollectorControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[],"actions":[{"sensorId":"device-2"}]}
+                                 "conditions":[],
+                                 "actions":[{"sensorId":"device-2",
+                                             "type":"ACTIVATE",
+                                             "value":"1"}]
+                                }
                                 """))
                 .andExpectAll(status().isBadRequest());
 
@@ -229,11 +241,138 @@ public class CollectorControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1"}],"actions":[]}
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "operation":"EQUALS",
+                                                "value":"1"}],
+                                 "actions":[]
+                                }
                                 """))
                 .andExpectAll(status().isBadRequest());
 
         verifyNoInteractions(collectorService);
+    }
+
+    @Test
+    void testCollectHubWithValidationConditionsType() throws Exception {
+        mockMvc.perform(post(API_PREFIX + "/hubs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
+                                 "conditions":[{"sensorId":"device-1",
+                                                "operation":"EQUALS",
+                                                "value":"1"}],
+                                 "actions":[{"sensorId":"device-2",
+                                             "type":"ACTIVATE",
+                                             "value":"1"}]
+                                }
+                                """))
+                .andExpectAll(status().isBadRequest());
+
+        verifyNoInteractions(collectorService);
+    }
+
+    @Test
+    void testCollectHubWithValidationConditionsOperation() throws Exception {
+        mockMvc.perform(post(API_PREFIX + "/hubs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "value":"1"}],
+                                 "actions":[{"sensorId":"device-2",
+                                             "type":"ACTIVATE",
+                                             "value":"1"}]
+                                }
+                                """))
+                .andExpectAll(status().isBadRequest());
+
+        verifyNoInteractions(collectorService);
+    }
+
+    @Test
+    void testCollectHubWithNullConditionValue() throws Exception {
+        mockMvc.perform(post(API_PREFIX + "/hubs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "operation":"EQUALS"}],
+                                 "actions":[{"sensorId":"device-2",
+                                             "type":"ACTIVATE",
+                                             "value":"1"}]
+                                }
+                                """))
+                .andExpectAll(status().isOk());
+
+        ScenarioAddedEvent event = (ScenarioAddedEvent) captureHubEvent();
+        assertAll(
+                () -> assertThat(event.getName()).isEqualTo(SCENARIO_NAME),
+                () -> assertNull(event.getConditions().getFirst().getValue())
+        );
+    }
+
+    @Test
+    void testCollectHubWithValidationActionsType() throws Exception {
+        mockMvc.perform(post(API_PREFIX + "/hubs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "operation":"EQUALS",
+                                                "value":"1"}],
+                                 "actions":[{"sensorId":"device-2",
+                                             "value":"1"}]
+                                }
+                                """))
+                .andExpectAll(status().isBadRequest());
+
+        verifyNoInteractions(collectorService);
+    }
+
+    @Test
+    void testCollectHubWithValidationActionsSensorId() throws Exception {
+        mockMvc.perform(post(API_PREFIX + "/hubs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "operation":"EQUALS",
+                                                "value":"1"}],
+                                 "actions":[{"type":"ACTIVATE",
+                                             "value":"1"}]
+                                }
+                                """))
+                .andExpectAll(status().isBadRequest());
+
+        verifyNoInteractions(collectorService);
+    }
+
+    @Test
+    void testCollectHubWithNullValueAction() throws Exception {
+        mockMvc.perform(post(API_PREFIX + "/hubs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
+                                 "conditions":[{"sensorId":"device-1",
+                                                "type":"MOTION",
+                                                "operation":"EQUALS",
+                                                "value":"1"}],
+                                 "actions":[{"sensorId":"device-2",
+                                             "type":"ACTIVATE"}]
+                                }
+                                """))
+                .andExpectAll(status().isOk());
+
+        ScenarioAddedEvent event = (ScenarioAddedEvent) captureHubEvent();
+        assertAll(
+                () -> assertThat(event.getName()).isEqualTo(SCENARIO_NAME),
+                () -> assertNull(event.getActions().getFirst().getValue())
+        );
     }
 
     @Test
