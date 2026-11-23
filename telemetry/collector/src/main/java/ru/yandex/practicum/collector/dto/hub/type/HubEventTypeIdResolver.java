@@ -10,7 +10,6 @@ import ru.yandex.practicum.collector.dto.hub.event.DeviceAddedEvent;
 import ru.yandex.practicum.collector.dto.hub.event.DeviceRemovedEvent;
 import ru.yandex.practicum.collector.dto.hub.event.ScenarioAddedEvent;
 import ru.yandex.practicum.collector.dto.hub.event.ScenarioRemovedEvent;
-import ru.yandex.practicum.collector.dto.sensor.abstrct.SensorEvent;
 
 import java.io.IOException;
 import java.util.Map;
@@ -50,7 +49,7 @@ public class HubEventTypeIdResolver implements TypeIdResolver {
             throw new InvalidTypeIdException(
                     null,
                     "Unknown hub event type = " + id,
-                    databindContext.constructType(SensorEvent.class),
+                    databindContext.constructType(HubEvent.class),
                     id);
         }
         Class<? extends HubEvent> hubEventClass = ALLOWED_TYPES.get(eventType);
@@ -58,7 +57,7 @@ public class HubEventTypeIdResolver implements TypeIdResolver {
             throw new InvalidTypeIdException(
                     null,
                     "No class mapped for type = " + id,
-                    databindContext.constructType(SensorEvent.class),
+                    databindContext.constructType(HubEvent.class),
                     id);
         }
 
@@ -67,7 +66,7 @@ public class HubEventTypeIdResolver implements TypeIdResolver {
 
     @Override
     public String getDescForKnownTypeIds() {
-        return "Known sensor event types = " + ALLOWED_TYPES.keySet();
+        return "Known hub event types = " + ALLOWED_TYPES.keySet();
     }
 
     @Override
