@@ -7,7 +7,6 @@ import lombok.Setter;
 import lombok.ToString;
 import ru.yandex.practicum.collector.dto.hub.abstrct.HubEvent;
 import ru.yandex.practicum.collector.dto.hub.type.DeviceType;
-import ru.yandex.practicum.collector.dto.hub.type.HubEventType;
 
 @Getter
 @Setter
@@ -18,9 +17,4 @@ public class DeviceAddedEvent extends HubEvent {
 
     @NotNull(message = "The device type field must be specified")
     private DeviceType deviceType;
-
-    @Override
-    public HubEventType getType() {
-        return HubEventType.DEVICE_ADDED;
-    }
 }

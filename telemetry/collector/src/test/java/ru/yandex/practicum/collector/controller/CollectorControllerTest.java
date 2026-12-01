@@ -1,484 +1,357 @@
 package ru.yandex.practicum.collector.controller;
 
+import com.google.protobuf.Empty;
+import com.google.protobuf.Timestamp;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import net.devh.boot.grpc.client.inject.GrpcClient;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import ru.yandex.practicum.collector.dto.hub.abstrct.HubEvent;
-import ru.yandex.practicum.collector.dto.hub.event.DeviceAddedEvent;
-import ru.yandex.practicum.collector.dto.hub.event.DeviceRemovedEvent;
-import ru.yandex.practicum.collector.dto.hub.event.ScenarioAddedEvent;
-import ru.yandex.practicum.collector.dto.hub.type.DeviceType;
-import ru.yandex.practicum.collector.dto.hub.type.HubEventType;
-import ru.yandex.practicum.collector.dto.sensor.abstrct.SensorEvent;
-import ru.yandex.practicum.collector.dto.sensor.event.ClimateSensorEvent;
-import ru.yandex.practicum.collector.dto.sensor.event.LightSensorEvent;
-import ru.yandex.practicum.collector.dto.sensor.event.MotionSensorEvent;
-import ru.yandex.practicum.collector.dto.sensor.event.SwitchSensorEvent;
-import ru.yandex.practicum.collector.service.CollectorService;
+import org.springframework.test.context.ActiveProfiles;
+import ru.yandex.practicum.collector.kafka.producer.KafkaEventProducer;
+import ru.yandex.practicum.grpc.telemetry.collector.CollectorControllerGrpc;
+import ru.yandex.practicum.grpc.telemetry.event.*;
+import ru.yandex.practicum.kafka.telemetry.event.*;
 
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
-@WebMvcTest(CollectorController.class)
-public class CollectorControllerTest {
-    private static final String API_PREFIX = "/events";
+@SpringBootTest
+@ActiveProfiles("test-grpc")
+class CollectorControllerTest {
     private static final String HUB_ID = "hub-1";
+    private static final String SENSOR_ID = "sensor-1";
     private static final String DEVICE_ID = "device-1";
-    private static final String SCENARIO_NAME = "Автосвет";
-    private static final String TIMESTAMP = "2026-11-22T10:00:00.000Z";
+    private static final String SCENARIO_NAME = "Autolight";
+    private static final Instant TS = Instant.parse("2026-11-22T10:00:00.123Z");
 
-    private static final String DEVICE_ADDED_JSON = """
-             {"hubId":"hub-1","id":"device-1","deviceType":"MOTION_SENSOR","type":"DEVICE_ADDED",
-              "timestamp":"2026-11-22T10:00:00.000Z"}
-             """;
-    private static final String DEVICE_REMOVED_JSON = """
-             {"hubId":"hub-1","id":"device-1","type":"DEVICE_REMOVED"}
-             """;
-    private static final String SCENARIO_ADDED_JSON = """
-             {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-              "conditions":[{"sensorId":"device-1","type":"MOTION","operation":"EQUALS","value":1}],
-              "actions":[{"sensorId":"device-2","type":"ACTIVATE","value":null}]}
-             """;
-    private static final String CLIMATE_SENSOR_JSON = """
-             {"hubId":"hub-1","id":"sensor-1","type":"CLIMATE_SENSOR_EVENT",
-              "temperatureC":3,"humidity":51,"co2Level":1573}
-             """;
-    private static final String LIGHT_SENSOR_JSON = """
-             {"hubId":"hub-1","id":"sensor-1","type":"LIGHT_SENSOR_EVENT",
-              "linkQuality":8,"luminosity":375}
-             """;
-    private static final String MOTION_SENSOR_JSON = """
-             {"hubId":"hub-1","id":"sensor-1","type":"MOTION_SENSOR_EVENT",
-              "linkQuality":96,"motion":true,"voltage":88}
-             """;
-    private static final String SWITCH_SENSOR_JSON = """
-             {"hubId":"hub-1","id":"sensor-1","type":"SWITCH_SENSOR_EVENT","state":true}
-             """;
-
-    @Autowired
-    private MockMvc mockMvc;
+    @GrpcClient("collector")
+    private CollectorControllerGrpc.CollectorControllerBlockingStub stub;
 
     @MockBean
-    private CollectorService collectorService;
+    private KafkaEventProducer kafkaEventProducer;
 
     @Test
-    void testCollectHubWithDeviceAdded() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(DEVICE_ADDED_JSON))
-                .andExpectAll(status().isOk());
+    void testCollectSensorEventSendsClimateAvroToKafka() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setId(SENSOR_ID)
+                .setHubId(HUB_ID)
+                .setTimestamp(toTimestamp())
+                .setClimateSensor(ClimateSensorProto.newBuilder()
+                        .setTemperatureC(22)
+                        .setHumidity(55)
+                        .setCo2Level(800))
+                .build();
 
-        HubEvent event = captureHubEvent();
-        assertAll(
-                () -> assertThat(event).isInstanceOf(DeviceAddedEvent.class),
-                () -> assertThat(event.getType()).isEqualTo(HubEventType.DEVICE_ADDED),
-                () -> assertThat(event.getHubId()).isEqualTo(HUB_ID),
-                () -> assertThat(event.getTimestamp()).isEqualTo(Instant.parse(TIMESTAMP)),
-                () -> assertThat(((DeviceAddedEvent) event).getId()).isEqualTo(DEVICE_ID),
-                () -> assertThat(((DeviceAddedEvent) event).getDeviceType())
-                        .isEqualTo(DeviceType.MOTION_SENSOR)
-        );
-        verifyNoMoreInteractions(collectorService);
+        Empty response = stub.collectSensorEvent(request);
+        assertThat(response).isEqualTo(Empty.getDefaultInstance());
+
+        SensorEventAvro avro = captureSensorAvro();
+        assertThat(avro.getId()).isEqualTo(SENSOR_ID);
+        assertThat(avro.getHubId()).isEqualTo(HUB_ID);
+        assertThat(avro.getTimestamp()).isEqualTo(TS);
+        assertThat(avro.getPayload()).isInstanceOf(ClimateSensorEventAvro.class);
+
+        ClimateSensorEventAvro payload = (ClimateSensorEventAvro) avro.getPayload();
+        assertThat(payload.getTemperatureC()).isEqualTo(22);
+        assertThat(payload.getHumidity()).isEqualTo(55);
+        assertThat(payload.getCo2Level()).isEqualTo(800);
     }
 
     @Test
-    void testCollectHubWithDeviceRemoved() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(DEVICE_REMOVED_JSON))
-                .andExpectAll(status().isOk());
+    void testCollectSensorEventSendsLightAvroToKafka() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setId(SENSOR_ID).setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setLightSensor(LightSensorProto.newBuilder()
+                        .setLinkQuality(80)
+                        .setLuminosity(500))
+                .build();
 
-        HubEvent event = captureHubEvent();
-        assertAll(
-                () -> assertThat(event).isInstanceOf(DeviceRemovedEvent.class),
-                () -> assertThat(event.getType()).isEqualTo(HubEventType.DEVICE_REMOVED),
-                () -> assertThat(((DeviceRemovedEvent) event).getId()).isEqualTo(DEVICE_ID)
-        );
+        stub.collectSensorEvent(request);
+
+        SensorEventAvro avro = captureSensorAvro();
+        assertThat(avro.getPayload()).isInstanceOf(LightSensorEventAvro.class);
+        LightSensorEventAvro payload = (LightSensorEventAvro) avro.getPayload();
+        assertThat(payload.getLinkQuality()).isEqualTo(80);
+        assertThat(payload.getLuminosity()).isEqualTo(500);
     }
 
     @Test
-    void testCollectHubWithScenarioAdded() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(SCENARIO_ADDED_JSON))
-                .andExpectAll(status().isOk());
+    void testCollectSensorEventSendsMotionAvroToKafka() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setId(SENSOR_ID).setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setMotionSensor(MotionSensorProto.newBuilder()
+                        .setLinkQuality(90)
+                        .setMotion(true)
+                        .setVoltage(100))
+                .build();
 
-        ScenarioAddedEvent event = (ScenarioAddedEvent) captureHubEvent();
-        assertAll(
-                () -> assertThat(event.getName()).isEqualTo(SCENARIO_NAME),
-                () -> assertThat(event.getConditions()).hasSize(1),
-                () -> assertThat(event.getActions()).hasSize(1)
-        );
+        stub.collectSensorEvent(request);
+
+        SensorEventAvro avro = captureSensorAvro();
+        assertThat(avro.getPayload()).isInstanceOf(MotionSensorEventAvro.class);
+        MotionSensorEventAvro payload = (MotionSensorEventAvro) avro.getPayload();
+        assertThat(payload.getLinkQuality()).isEqualTo(90);
+        assertThat(payload.getMotion()).isTrue();
+        assertThat(payload.getVoltage()).isEqualTo(100);
     }
 
     @Test
-    void testCollectHubWithDefaultTimestamp() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(DEVICE_REMOVED_JSON))
-                .andExpectAll(status().isOk());
+    void testCollectSensorEventSendsSwitchAvroToKafka() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setId(SENSOR_ID).setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setSwitchSensor(SwitchSensorProto.newBuilder().setState(true))
+                .build();
 
-        assertThat(captureHubEvent().getTimestamp()).isNotNull();
+        stub.collectSensorEvent(request);
+
+        SensorEventAvro avro = captureSensorAvro();
+        assertThat(avro.getPayload()).isInstanceOf(SwitchSensorEventAvro.class);
+        assertThat(((SwitchSensorEventAvro) avro.getPayload()).getState()).isTrue();
     }
 
     @Test
-    void testCollectHubWithExplicitNullTimestamp() throws Exception {
-        String body = """
-                {"hubId":"hub-1","id":"device-1","deviceType":"MOTION_SENSOR",
-                 "type":"DEVICE_ADDED","timestamp":null}
-                """;
+    void testCollectSensorEventSendsTemperatureAvroToKafka() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setId(SENSOR_ID).setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setTemperatureSensor(TemperatureSensorProto.newBuilder()
+                        .setTemperatureC(20)
+                        .setTemperatureF(68))
+                .build();
 
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpectAll(status().isBadRequest());
+        stub.collectSensorEvent(request);
 
-        verifyNoInteractions(collectorService);
+        SensorEventAvro avro = captureSensorAvro();
+        assertThat(avro.getPayload()).isInstanceOf(TemperatureSensorEventAvro.class);
+        TemperatureSensorEventAvro payload = (TemperatureSensorEventAvro) avro.getPayload();
+        assertThat(payload.getTemperatureC()).isEqualTo(20);
+        assertThat(payload.getTemperatureF()).isEqualTo(68);
     }
 
     @Test
-    void testCollectHubWithEmptyHubId() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"","id":"device-1","deviceType":"MOTION_SENSOR","type":"DEVICE_ADDED"}
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectSensorEventInvalidArgument() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setId(SENSOR_ID).setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .build();
 
-        verifyNoInteractions(collectorService);
+        assertThatThrownBy(() -> stub.collectSensorEvent(request))
+                .isInstanceOf(StatusRuntimeException.class)
+                .satisfies(ex -> {
+                    StatusRuntimeException grpcEx = (StatusRuntimeException) ex;
+                    assertThat(grpcEx.getStatus().getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT);
+                    assertThat(grpcEx.getStatus().getDescription())
+                            .contains("No handler found for sensor with payload: PAYLOAD_NOT_SET");
+                });
+
+        verifyNoInteractions(kafkaEventProducer);
     }
 
     @Test
-    void testCollectHubWithoutHubId() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"id":"device-1","deviceType":"MOTION_SENSOR","type":"DEVICE_ADDED"}
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectSensorEventInvalidArgumentWithFieldPath() {
+        SensorEventProto request = SensorEventProto.newBuilder()
+                .setHubId(HUB_ID)
+                .setTimestamp(toTimestamp())
+                .setSwitchSensor(SwitchSensorProto.newBuilder().setState(true))
+                .build();
 
-        verifyNoInteractions(collectorService);
+        assertThatThrownBy(() -> stub.collectSensorEvent(request))
+                .isInstanceOf(StatusRuntimeException.class)
+                .satisfies(ex -> {
+                    StatusRuntimeException grpcEx = (StatusRuntimeException) ex;
+                    assertThat(grpcEx.getStatus().getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT);
+                    assertThat(grpcEx.getStatus().getDescription())
+                            .contains("id")
+                            .contains("must be specified");
+                });
+
+        verifyNoInteractions(kafkaEventProducer);
     }
 
     @Test
-    void testCollectHubWithEmptyDeviceId() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","id":"","deviceType":"MOTION_SENSOR","type":"DEVICE_ADDED"}
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventSendsDeviceAddedAvroToKafka() {
+        HubEventProto request = HubEventProto.newBuilder()
+                .setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setDeviceAdded(DeviceAddedEventProto.newBuilder()
+                        .setId(DEVICE_ID)
+                        .setDeviceType(DeviceTypeProto.MOTION_SENSOR))
+                .build();
 
-        verifyNoInteractions(collectorService);
+        stub.collectHubEvent(request);
+
+        HubEventAvro avro = captureHubAvro();
+        assertThat(avro.getHubId()).isEqualTo(HUB_ID);
+        assertThat(avro.getTimestamp()).isEqualTo(TS);
+        assertThat(avro.getPayload()).isInstanceOf(DeviceAddedEventAvro.class);
+        DeviceAddedEventAvro payload = (DeviceAddedEventAvro) avro.getPayload();
+        assertThat(payload.getId()).isEqualTo(DEVICE_ID);
+        assertThat(payload.getType()).isEqualTo(DeviceTypeAvro.MOTION_SENSOR);
     }
 
     @Test
-    void testCollectHubWithoutDeviceType() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","id":"device-1","type":"DEVICE_ADDED"}
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventSendsDeviceRemovedAvroToKafka() {
+        HubEventProto request = HubEventProto.newBuilder()
+                .setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setDeviceRemoved(DeviceRemovedEventProto.newBuilder().setId(DEVICE_ID))
+                .build();
 
-        verifyNoInteractions(collectorService);
+        stub.collectHubEvent(request);
+
+        HubEventAvro avro = captureHubAvro();
+        assertThat(avro.getPayload()).isInstanceOf(DeviceRemovedEventAvro.class);
+        assertThat(((DeviceRemovedEventAvro) avro.getPayload()).getId()).isEqualTo(DEVICE_ID);
     }
 
     @Test
-    void testCollectHubWithShortScenarioName() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"ab","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "operation":"EQUALS",
-                                                "value":"1"}],
-                                 "actions":[{"sensorId":"device-2",
-                                             "type":"ACTIVATE",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventSendsScenarioAddedAvroToKafka() {
+        ScenarioConditionProto condition = ScenarioConditionProto.newBuilder()
+                .setSensorId(SENSOR_ID)
+                .setConditionType(ConditionTypeProto.MOTION)
+                .setConditionOperation(ConditionOperationProto.EQUALS)
+                .setIntValue(1)
+                .build();
+        DeviceActionProto action = DeviceActionProto.newBuilder()
+                .setSensorId("sensor-2")
+                .setActionType(ActionTypeProto.ACTIVATE)
+                .setValue(1)
+                .build();
 
-        verifyNoInteractions(collectorService);
+        HubEventProto request = HubEventProto.newBuilder()
+                .setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setScenarioAdded(ScenarioAddedEventProto.newBuilder()
+                        .setName(SCENARIO_NAME)
+                        .addConditions(condition)
+                        .addActions(action))
+                .build();
+
+        stub.collectHubEvent(request);
+
+        HubEventAvro avro = captureHubAvro();
+        assertThat(avro.getPayload()).isInstanceOf(ScenarioAddedEventAvro.class);
+        ScenarioAddedEventAvro payload = (ScenarioAddedEventAvro) avro.getPayload();
+        assertThat(payload.getName()).isEqualTo(SCENARIO_NAME);
+        assertThat(payload.getConditions()).hasSize(1);
+        assertThat(payload.getActions()).hasSize(1);
+        assertThat(payload.getConditions().getFirst().getSensorId()).isEqualTo(SENSOR_ID);
+        assertThat(payload.getActions().getFirst().getSensorId()).isEqualTo("sensor-2");
     }
 
     @Test
-    void testCollectHubWithEmptyConditions() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[],
-                                 "actions":[{"sensorId":"device-2",
-                                             "type":"ACTIVATE",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventSendsScenarioRemovedAvroToKafka() {
+        HubEventProto request = HubEventProto.newBuilder()
+                .setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setScenarioRemoved(ScenarioRemovedEventProto.newBuilder().setName(SCENARIO_NAME))
+                .build();
 
-        verifyNoInteractions(collectorService);
+        stub.collectHubEvent(request);
+
+        HubEventAvro avro = captureHubAvro();
+        assertThat(avro.getPayload()).isInstanceOf(ScenarioRemovedEventAvro.class);
+        assertThat(((ScenarioRemovedEventAvro) avro.getPayload()).getName())
+                .isEqualTo(SCENARIO_NAME);
     }
 
     @Test
-    void testCollectHubWithEmptyActions() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "operation":"EQUALS",
-                                                "value":"1"}],
-                                 "actions":[]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventInvalidArgument() {
+        HubEventProto request = HubEventProto.newBuilder()
+                .setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .build();
 
-        verifyNoInteractions(collectorService);
+        assertThatThrownBy(() -> stub.collectHubEvent(request))
+                .isInstanceOf(StatusRuntimeException.class)
+                .satisfies(ex -> {
+                    StatusRuntimeException grpcEx = (StatusRuntimeException) ex;
+                    assertThat(grpcEx.getStatus().getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT);
+                    assertThat(grpcEx.getStatus().getDescription())
+                            .contains("No handler found for hub with payload: PAYLOAD_NOT_SET");
+                });
+
+        verifyNoInteractions(kafkaEventProducer);
     }
 
     @Test
-    void testCollectHubWithValidationConditionsType() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "operation":"EQUALS",
-                                                "value":"1"}],
-                                 "actions":[{"sensorId":"device-2",
-                                             "type":"ACTIVATE",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventWithBlankHubIdInvalidArgument() {
+        HubEventProto request = HubEventProto.newBuilder()
+                .setTimestamp(toTimestamp())
+                .setDeviceRemoved(DeviceRemovedEventProto.newBuilder().setId(DEVICE_ID))
+                .build();
 
-        verifyNoInteractions(collectorService);
+        assertThatThrownBy(() -> stub.collectHubEvent(request))
+                .isInstanceOf(StatusRuntimeException.class)
+                .satisfies(ex -> {
+                    StatusRuntimeException grpcEx = (StatusRuntimeException) ex;
+                    assertThat(grpcEx.getStatus().getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT);
+                    assertThat(grpcEx.getStatus().getDescription())
+                            .contains("hubId")
+                            .contains("must be specified");
+                });
+
+        verifyNoInteractions(kafkaEventProducer);
     }
 
     @Test
-    void testCollectHubWithValidationConditionsOperation() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "value":"1"}],
-                                 "actions":[{"sensorId":"device-2",
-                                             "type":"ACTIVATE",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
+    void testCollectHubEventWithShortScenarioNameInvalidArgument() {
+        HubEventProto request = HubEventProto.newBuilder()
+                .setHubId(HUB_ID).setTimestamp(toTimestamp())
+                .setScenarioAdded(ScenarioAddedEventProto.newBuilder()
+                        .setName("ab")
+                        .addConditions(ScenarioConditionProto.newBuilder()
+                                .setSensorId("sensor-1")
+                                .setConditionType(ConditionTypeProto.MOTION)
+                                .setConditionOperation(ConditionOperationProto.EQUALS)
+                                .setIntValue(1))
+                        .addActions(DeviceActionProto.newBuilder()
+                                .setSensorId("sensor-2")
+                                .setActionType(ActionTypeProto.ACTIVATE)
+                                .setValue(1)))
+                .build();
 
-        verifyNoInteractions(collectorService);
+        assertThatThrownBy(() -> stub.collectHubEvent(request))
+                .isInstanceOf(StatusRuntimeException.class)
+                .satisfies(ex -> {
+                    StatusRuntimeException grpcEx = (StatusRuntimeException) ex;
+                    assertThat(grpcEx.getStatus().getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT);
+                    assertThat(grpcEx.getStatus().getDescription())
+                            .contains("name")
+                            .contains("Min length of name field - 3 symbols");
+                });
+
+        verifyNoInteractions(kafkaEventProducer);
     }
 
-    @Test
-    void testCollectHubWithNullConditionValue() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "operation":"EQUALS"}],
-                                 "actions":[{"sensorId":"device-2",
-                                             "type":"ACTIVATE",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isOk());
-
-        ScenarioAddedEvent event = (ScenarioAddedEvent) captureHubEvent();
-        assertAll(
-                () -> assertThat(event.getName()).isEqualTo(SCENARIO_NAME),
-                () -> assertNull(event.getConditions().getFirst().getValue())
-        );
+    private static Timestamp toTimestamp() {
+        return Timestamp.newBuilder()
+                .setSeconds(TS.getEpochSecond())
+                .setNanos(TS.getNano())
+                .build();
     }
 
-    @Test
-    void testCollectHubWithValidationActionsType() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "operation":"EQUALS",
-                                                "value":"1"}],
-                                 "actions":[{"sensorId":"device-2",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
-
-        verifyNoInteractions(collectorService);
-    }
-
-    @Test
-    void testCollectHubWithValidationActionsSensorId() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "operation":"EQUALS",
-                                                "value":"1"}],
-                                 "actions":[{"type":"ACTIVATE",
-                                             "value":"1"}]
-                                }
-                                """))
-                .andExpectAll(status().isBadRequest());
-
-        verifyNoInteractions(collectorService);
-    }
-
-    @Test
-    void testCollectHubWithNullValueAction() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","name":"Автосвет","type":"SCENARIO_ADDED",
-                                 "conditions":[{"sensorId":"device-1",
-                                                "type":"MOTION",
-                                                "operation":"EQUALS",
-                                                "value":"1"}],
-                                 "actions":[{"sensorId":"device-2",
-                                             "type":"ACTIVATE"}]
-                                }
-                                """))
-                .andExpectAll(status().isOk());
-
-        ScenarioAddedEvent event = (ScenarioAddedEvent) captureHubEvent();
-        assertAll(
-                () -> assertThat(event.getName()).isEqualTo(SCENARIO_NAME),
-                () -> assertNull(event.getActions().getFirst().getValue())
-        );
-    }
-
-    @Test
-    void testCollectHubWithoutType() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","id":"device-1","deviceType":"MOTION_SENSOR"}
-                                """))
-                .andExpectAll(status().isBadRequest());
-
-        verifyNoInteractions(collectorService);
-    }
-
-    @Test
-    void testCollectHubWithUnknownType() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/hubs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","type":"UNKNOWN_EVENT"}
-                                """))
-                .andExpectAll(status().is4xxClientError());
-
-        verifyNoInteractions(collectorService);
-    }
-
-    @Test
-    void testCollectSensorWithClimateSensor() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/sensors")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CLIMATE_SENSOR_JSON))
-                .andExpectAll(status().isOk());
-
-        SensorEvent event = captureSensorEvent();
-        assertAll(
-                () -> assertThat(event).isInstanceOf(ClimateSensorEvent.class),
-                () -> assertThat(event.getHubId()).isEqualTo(HUB_ID)
-        );
-        verifyNoMoreInteractions(collectorService);
-    }
-
-    @Test
-    void testCollectSensorWithLightSensor() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/sensors")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(LIGHT_SENSOR_JSON))
-                .andExpectAll(status().isOk());
-
-        assertThat(captureSensorEvent()).isInstanceOf(LightSensorEvent.class);
-    }
-
-    @Test
-    void testCollectSensorWithMotionSensor() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/sensors")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MOTION_SENSOR_JSON))
-                .andExpectAll(status().isOk());
-
-        assertThat(captureSensorEvent()).isInstanceOf(MotionSensorEvent.class);
-    }
-
-    @Test
-    void testCollectSensorWithSwitchSensor() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/sensors")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(SWITCH_SENSOR_JSON))
-                .andExpectAll(status().isOk());
-
-        assertThat(captureSensorEvent()).isInstanceOf(SwitchSensorEvent.class);
-    }
-
-    @Test
-    void testCollectSensorWithEmptyId() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/sensors")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","id":"","type":"SWITCH_SENSOR_EVENT","state":true}
-                                """))
-                .andExpectAll(status().isBadRequest());
-
-        verifyNoInteractions(collectorService);
-    }
-
-    @Test
-    void testCollectSensorWithoutType() throws Exception {
-        mockMvc.perform(post(API_PREFIX + "/sensors")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hubId":"hub-1","id":"sensor-1","state":true}
-                                """))
-                .andExpectAll(status().isBadRequest());
-
-        verifyNoInteractions(collectorService);
-    }
-
-    private HubEvent captureHubEvent() {
-        ArgumentCaptor<HubEvent> captor = ArgumentCaptor.forClass(HubEvent.class);
-        verify(collectorService).collectHubEvent(captor.capture());
-        verify(collectorService, never()).collectSensorEvent(any());
+    private SensorEventAvro captureSensorAvro() {
+        ArgumentCaptor<SensorEventAvro> captor =
+                ArgumentCaptor.forClass(SensorEventAvro.class);
+        verify(kafkaEventProducer).sendSensorEvent(
+                eq(HUB_ID), eq(TS), captor.capture());
+        verify(kafkaEventProducer, never()).sendHubEvent(any(), any(), any());
         return captor.getValue();
     }
 
-    private SensorEvent captureSensorEvent() {
-        ArgumentCaptor<SensorEvent> captor = ArgumentCaptor.forClass(SensorEvent.class);
-        verify(collectorService).collectSensorEvent(captor.capture());
-        verify(collectorService, never()).collectHubEvent(any());
+    private HubEventAvro captureHubAvro() {
+        ArgumentCaptor<HubEventAvro> captor =
+                ArgumentCaptor.forClass(HubEventAvro.class);
+        verify(kafkaEventProducer).sendHubEvent(
+                eq(HUB_ID), eq(TS), captor.capture());
+        verify(kafkaEventProducer, never()).sendSensorEvent(any(), any(), any());
         return captor.getValue();
     }
 }

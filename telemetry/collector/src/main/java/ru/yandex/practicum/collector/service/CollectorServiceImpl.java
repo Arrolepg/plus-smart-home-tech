@@ -23,6 +23,6 @@ public class CollectorServiceImpl implements CollectorService {
     @Override
     public void collectHubEvent(HubEvent hubEvent) {
         HubEventAvro hubEventAvro = CollectorMapper.toHubEventAvro(hubEvent);
-        kafkaEventProducer.sendHubEvent(hubEventAvro.getHubId(), hubEvent.getTimestamp(), hubEventAvro);
+        kafkaEventProducer.sendHubEvent(hubEvent.getHubId(), hubEvent.getTimestamp(), hubEventAvro);
     }
 }
