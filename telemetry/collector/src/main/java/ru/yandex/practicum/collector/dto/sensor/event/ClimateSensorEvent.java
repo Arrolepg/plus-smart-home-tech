@@ -7,7 +7,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import ru.yandex.practicum.collector.dto.sensor.abstrct.SensorEvent;
-import ru.yandex.practicum.collector.dto.sensor.type.SensorEventType;
 
 @Getter
 @Setter
@@ -25,9 +24,4 @@ public class ClimateSensorEvent extends SensorEvent {
     @NotNull(message = "The co2 level field must be specified")
     @Min(value = 0, message = "Min value of co2 level - 0")
     private Integer co2Level;
-
-    @Override
-    public SensorEventType getType() {
-        return SensorEventType.CLIMATE_SENSOR_EVENT;
-    }
 }

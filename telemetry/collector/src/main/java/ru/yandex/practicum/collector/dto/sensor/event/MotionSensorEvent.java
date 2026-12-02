@@ -6,7 +6,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import ru.yandex.practicum.collector.dto.sensor.abstrct.SensorEvent;
-import ru.yandex.practicum.collector.dto.sensor.type.SensorEventType;
 
 @Getter
 @Setter
@@ -22,9 +21,4 @@ public class MotionSensorEvent extends SensorEvent {
     @NotNull(message = "The voltage field must be specified")
     @Min(value = 0, message = "Min value of voltage - 0")
     private Integer voltage;
-
-    @Override
-    public SensorEventType getType() {
-        return SensorEventType.MOTION_SENSOR_EVENT;
-    }
 }

@@ -10,7 +10,6 @@ import lombok.ToString;
 import ru.yandex.practicum.collector.dto.hub.abstrct.HubEvent;
 import ru.yandex.practicum.collector.dto.hub.inner.DeviceAction;
 import ru.yandex.practicum.collector.dto.hub.inner.ScenarioCondition;
-import ru.yandex.practicum.collector.dto.hub.type.HubEventType;
 
 import java.util.List;
 
@@ -29,9 +28,4 @@ public class ScenarioAddedEvent extends HubEvent {
     @Valid
     @NotEmpty(message = "The actions field must be specified")
     private List<DeviceAction> actions;
-
-    @Override
-    public HubEventType getType() {
-        return HubEventType.SCENARIO_ADDED;
-    }
 }
