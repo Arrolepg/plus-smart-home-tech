@@ -1,4 +1,4 @@
-package ru.yandex.practicum.collector.kafka.serializer;
+package ru.yandex.practicum.kafka.serializer;
 
 import org.apache.avro.io.DecoderFactory;
 import org.apache.avro.specific.SpecificDatumReader;
