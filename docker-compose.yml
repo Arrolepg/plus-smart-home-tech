@@ -62,9 +62,9 @@ services:
     ports:
       - "59091:59091"
     environment:
-      COLLECTOR_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      COLLECTOR_GRPC_SERVER_PORT: 59091
-      COLLECTOR_GRPC_SERVER_ADDRESS: 0.0.0.0
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      GRPC_SERVER_PORT: 59091
+      GRPC_SERVER_ADDRESS: 0.0.0.0
     depends_on:
       - kafka-init-topics
     restart: unless-stopped
@@ -75,7 +75,7 @@ services:
     container_name: aggregator
     hostname: aggregator
     environment:
-      AGGREGATOR__KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       - kafka-init-topics
       - collector
