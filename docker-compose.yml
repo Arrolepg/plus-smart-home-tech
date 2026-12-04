@@ -68,3 +68,15 @@ services:
     depends_on:
       - kafka-init-topics
     restart: unless-stopped
+
+  aggregator:
+    build:
+      context: telemetry/aggregator
+    container_name: aggregator
+    hostname: aggregator
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      - kafka-init-topics
+      - collector
+    restart: unless-stopped
