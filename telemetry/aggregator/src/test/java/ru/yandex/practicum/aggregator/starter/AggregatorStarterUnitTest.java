@@ -43,7 +43,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -77,7 +76,7 @@ public class AggregatorStarterUnitTest {
     @BeforeEach
     void setUp() {
         aggregatorStarter = new AggregatorStarter(sensorEventConsumer, aggregatorService, snapshotProducer,
-                createProperties(SENSORS_TOPIC, SNAPSHOTS_TOPIC));
+                createProperties());
     }
 
     @Test
@@ -249,10 +248,12 @@ public class AggregatorStarterUnitTest {
     }
 
     @Test
-    void testRegisterShutdownHookWithoutConsumerInteractions() {
-        assertThatCode(() -> aggregatorStarter.registerShutdownHook()).doesNotThrowAnyException();
+    void testShutdownWithoutConsumerInteractions() {
+        assertThatCode(() -> aggregatorStarter.shutdown()).doesNotThrowAnyException();
 
-        verifyNoInteractions(sensorEventConsumer);
+        verify(sensorEventConsumer, times(1)).wakeup();
+
+        verifyNoMoreInteractions(sensorEventConsumer);
     }
 
     private void mockWakeup() {
@@ -284,8 +285,8 @@ public class AggregatorStarterUnitTest {
         appender.stop();
     }
 
-    private AggregatorKafkaProperties createProperties(String sensors, String snapshots) {
-        return new AggregatorKafkaProperties(new AggregatorKafkaProperties.Topics(sensors, snapshots));
+    private AggregatorKafkaProperties createProperties() {
+        return new AggregatorKafkaProperties(new AggregatorKafkaProperties.Topics(SENSORS_TOPIC, SNAPSHOTS_TOPIC));
     }
 
     private ConsumerRecord<String, SensorEventAvro> createRecord(int partition, long offset, SensorEventAvro event) {
