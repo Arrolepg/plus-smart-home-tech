@@ -17,6 +17,8 @@
         <module>collector</module>
         <module>kafka-common</module>
         <module>aggregator</module>
+        <module>analyzer</module>
+        <module>common</module>
     </modules>
 
 </project>
