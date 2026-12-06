@@ -80,3 +80,17 @@ services:
       - kafka-init-topics
       - collector
     restart: unless-stopped
+
+  analyzer:
+    build:
+      context: telemetry/analyzer
+    container_name: analyzer
+    hostname: analyzer
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/telemetry_analyzer
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      GRPC_CLIENT_HUB_ROUTER_ADDRESS: static://host.docker.internal:59090
+    depends_on:
+      - postgres
+      - kafka-init-topics
+    restart: unless-stopped
