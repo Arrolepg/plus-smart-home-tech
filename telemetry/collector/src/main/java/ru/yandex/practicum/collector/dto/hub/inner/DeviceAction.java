@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import ru.yandex.practicum.collector.dto.hub.type.ActionType;
+import ru.yandex.practicum.common.type.ActionType;
 
 @Getter
 @Setter

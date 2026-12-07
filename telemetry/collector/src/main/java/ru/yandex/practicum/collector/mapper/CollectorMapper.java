@@ -9,12 +9,12 @@ import ru.yandex.practicum.collector.dto.hub.event.ScenarioAddedEvent;
 import ru.yandex.practicum.collector.dto.hub.event.ScenarioRemovedEvent;
 import ru.yandex.practicum.collector.dto.hub.inner.DeviceAction;
 import ru.yandex.practicum.collector.dto.hub.inner.ScenarioCondition;
-import ru.yandex.practicum.collector.dto.hub.type.ActionType;
-import ru.yandex.practicum.collector.dto.hub.type.ConditionOperation;
-import ru.yandex.practicum.collector.dto.hub.type.ConditionType;
 import ru.yandex.practicum.collector.dto.hub.type.DeviceType;
 import ru.yandex.practicum.collector.dto.sensor.abstrct.SensorEvent;
 import ru.yandex.practicum.collector.dto.sensor.event.*;
+import ru.yandex.practicum.common.type.ActionType;
+import ru.yandex.practicum.common.type.ConditionOperation;
+import ru.yandex.practicum.common.type.ConditionType;
 import ru.yandex.practicum.grpc.telemetry.event.*;
 import ru.yandex.practicum.kafka.telemetry.event.*;
 

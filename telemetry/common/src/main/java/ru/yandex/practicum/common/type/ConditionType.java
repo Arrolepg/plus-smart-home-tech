@@ -1,4 +1,4 @@
-package ru.yandex.practicum.collector.dto.hub.type;
+package ru.yandex.practicum.common.type;
 
 public enum ConditionType {
     MOTION,

@@ -1,6 +1,6 @@
 package ru.yandex.practicum.aggregator.starter;
 
-import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.Consumer;
@@ -29,14 +29,10 @@ public class AggregatorStarter {
     private final AggregatorSnapshotProducer snapshotProducer;
     private final AggregatorKafkaProperties kafkaProperties;
 
-    @PostConstruct
-    public void registerShutdownHook() {
-        Runtime.getRuntime().addShutdownHook(new Thread(
-                () -> {
-                    log.info("Received shutdown signal");
-                    sensorEventConsumer.wakeup();
-                }
-        ));
+    @PreDestroy
+    public void shutdown() {
+        log.info("Shutting down AggregatorStarter, waking up consumer");
+        sensorEventConsumer.wakeup();
     }
 
     public void start() {
