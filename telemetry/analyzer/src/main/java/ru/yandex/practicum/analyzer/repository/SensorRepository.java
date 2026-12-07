@@ -5,7 +5,6 @@ import org.springframework.stereotype.Repository;
 import ru.yandex.practicum.analyzer.model.Sensor;
 
 import java.util.Collection;
-import java.util.Optional;
 
 @Repository
 public interface SensorRepository extends JpaRepository<Sensor, String> {
