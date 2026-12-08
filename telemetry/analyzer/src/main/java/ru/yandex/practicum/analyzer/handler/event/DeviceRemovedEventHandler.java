@@ -24,6 +24,9 @@ public class DeviceRemovedEventHandler implements HubEventHandler {
     public void handle(HubEventAvro hubEventAvro) {
         DeviceRemovedEventAvro payload = (DeviceRemovedEventAvro) hubEventAvro.getPayload();
 
-        sensorRepository.deleteById(payload.getId());
+        String sensorId = payload.getId();
+        if (sensorRepository.existsById(sensorId)) {
+            sensorRepository.deleteById(sensorId);
+        }
     }
 }
