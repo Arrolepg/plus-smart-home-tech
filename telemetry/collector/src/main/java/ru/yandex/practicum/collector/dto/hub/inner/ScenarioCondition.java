@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import ru.yandex.practicum.collector.dto.hub.type.ConditionOperation;
-import ru.yandex.practicum.collector.dto.hub.type.ConditionType;
+import ru.yandex.practicum.common.type.ConditionOperation;
+import ru.yandex.practicum.common.type.ConditionType;
 
 @Getter
 @Setter

@@ -1,36 +1,71 @@
 package ru.yandex.practicum.collector.controller;
 
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
+import com.google.protobuf.Empty;
+import io.grpc.stub.StreamObserver;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import ru.yandex.practicum.collector.dto.hub.abstrct.HubEvent;
-import ru.yandex.practicum.collector.dto.sensor.abstrct.SensorEvent;
-import ru.yandex.practicum.collector.service.CollectorService;
+import net.devh.boot.grpc.server.service.GrpcService;
+import ru.yandex.practicum.collector.handler.hub.HubEventHandler;
+import ru.yandex.practicum.collector.handler.sensor.SensorEventHandler;
+import ru.yandex.practicum.grpc.telemetry.collector.CollectorControllerGrpc.CollectorControllerImplBase;
+import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.SensorEventProto;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
-@RestController
-@RequiredArgsConstructor
-@RequestMapping(path = "/events")
-public class CollectorController {
-    private final CollectorService collectorService;
+@GrpcService
+public class CollectorController extends CollectorControllerImplBase {
+    private final Map<SensorEventProto.PayloadCase, SensorEventHandler> sensorEventHandlers;
+    private final Map<HubEventProto.PayloadCase, HubEventHandler> hubEventHandlers;
 
-    @PostMapping("/sensors")
-    public void collectSensor(@Valid @RequestBody SensorEvent sensorEvent) {
-        log.info("Received request for collect sensor");
-        log.debug("Sensor = {}", sensorEvent);
+    public CollectorController(Set<SensorEventHandler> sensorEventHandlers, Set<HubEventHandler> hubEventHandlers) {
+        this.sensorEventHandlers = sensorEventHandlers.stream()
+                .collect(Collectors.toMap(
+                        SensorEventHandler::getType,
+                        Function.identity()
+                ));
 
-        collectorService.collectSensorEvent(sensorEvent);
+        this.hubEventHandlers = hubEventHandlers.stream()
+                .collect(Collectors.toMap(
+                        HubEventHandler::getType,
+                        Function.identity()
+                ));
     }
 
-    @PostMapping("/hubs")
-    public void collectHub(@Valid @RequestBody HubEvent hubEvent) {
-        log.info("Received request for collect hub");
-        log.debug("Hub = {}", hubEvent);
+    @Override
+    public void collectSensorEvent(SensorEventProto request, StreamObserver<Empty> responseObserver) {
+        log.info("Received sensor event with type = {}", request.getPayloadCase());
+        log.debug("Sensor event body = {}", request);
 
-        collectorService.collectHubEvent(hubEvent);
+        SensorEventHandler handler = sensorEventHandlers.get(request.getPayloadCase());
+        if (handler == null) {
+            throw new IllegalArgumentException(
+                    "No handler found for sensor with payload: " + request.getPayloadCase()
+            );
+        }
+        handler.handle(request);
+
+        responseObserver.onNext(Empty.getDefaultInstance());
+        responseObserver.onCompleted();
+    }
+
+    @Override
+    public void collectHubEvent(HubEventProto request, StreamObserver<Empty> responseObserver) {
+        log.info("Received hub event with type = {}", request.getPayloadCase());
+        log.debug("Hub event body = {}", request);
+
+        HubEventHandler handler = hubEventHandlers.get(request.getPayloadCase());
+        if (handler == null) {
+            throw new IllegalArgumentException(
+                    "No handler found for hub with payload: " + request.getPayloadCase()
+            );
+        }
+        handler.handle(request);
+
+        responseObserver.onNext(Empty.getDefaultInstance());
+        responseObserver.onCompleted();
     }
 }

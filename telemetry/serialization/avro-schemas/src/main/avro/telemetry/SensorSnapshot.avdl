@@ -1,0 +1,21 @@
+@namespace("ru.yandex.practicum.kafka.telemetry.event")
+protocol SensorSnapshotProtocol {
+	import idl "SensorEvent.avdl";
+
+	record SensorSnapshotAvro {
+		string hubId;
+		timestamp_ms timestamp;
+		map<SensorStateAvro> sensorState;
+	}
+
+	record SensorStateAvro {
+		timestamp_ms timestamp;
+		union {
+			ClimateSensorEventAvro,
+			LightSensorEventAvro,
+			MotionSensorEventAvro,
+			SwitchSensorEventAvro,
+			TemperatureSensorEventAvro
+		} data;
+	}
+}

@@ -60,9 +60,37 @@ services:
     container_name: collector
     hostname: collector
     ports:
-      - "8080:8080"
+      - "59091:59091"
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      GRPC_SERVER_PORT: 59091
+      GRPC_SERVER_ADDRESS: 0.0.0.0
+    depends_on:
+      - kafka-init-topics
+    restart: unless-stopped
+
+  aggregator:
+    build:
+      context: telemetry/aggregator
+    container_name: aggregator
+    hostname: aggregator
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
+      - kafka-init-topics
+      - collector
+    restart: unless-stopped
+
+  analyzer:
+    build:
+      context: telemetry/analyzer
+    container_name: analyzer
+    hostname: analyzer
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/telemetry_analyzer
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      GRPC_CLIENT_HUB_ROUTER_ADDRESS: static://host.docker.internal:59090
+    depends_on:
+      - postgres
       - kafka-init-topics
     restart: unless-stopped
