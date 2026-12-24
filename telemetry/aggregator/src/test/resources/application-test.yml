@@ -1,0 +1,27 @@
+spring:
+  kafka:
+    consumer:
+      group-id: aggregator-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: ru.yandex.practicum.kafka.deserializer.SensorEventDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: ru.yandex.practicum.kafka.serializer.GeneralAvroSerializer
+      properties:
+        linger.ms: 0
+
+aggregator:
+  kafka:
+    topics:
+      sensors: telemetry.sensors.v1
+      snapshots: telemetry.snapshots.v1
+
+logging:
+  level:
+    root: info
+    ru.yandex.practicum.aggregator: info
+    org.apache.kafka: info
+    kafka: info
+    state.change.logger: info

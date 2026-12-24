@@ -1,0 +1,25 @@
+spring:
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: ru.yandex.practicum.kafka.serializer.GeneralAvroSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        linger.ms: 10
+        batch.size: 16384
+
+grpc:
+  server:
+    port: 59091
+    address: "*"
+
+collector:
+  kafka:
+    topics:
+      sensors: telemetry.sensors.v1
+      hubs: telemetry.hubs.v1
+
+logging:
+  level:
+    ru.yandex.practicum.collector: info
