@@ -54,6 +54,20 @@ services:
     ports:
       - "5432:5432"
 
+  config-server:
+    build:
+      context: infra/config-server
+    container_name: config-server
+    hostname: config-server
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_SERVER_NATIVE_SEARCH_LOCATIONS: file:./config-repo, file:./config-repo/telemetry
+    volumes:
+      - ./infra/config-repo:/config_repo:ro
+    restart: unless-stopped
+
   collector:
     build:
       context: telemetry/collector
@@ -62,10 +76,13 @@ services:
     ports:
       - "59091:59091"
     environment:
+      SPRING_CONFIG_IMPORT: configserver:http://localhost:8888
+      SPRING_CLOUD_CONFIG_FAIL_FAST: "true"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       GRPC_SERVER_PORT: 59091
       GRPC_SERVER_ADDRESS: 0.0.0.0
     depends_on:
+      - config-server
       - kafka-init-topics
     restart: unless-stopped
 
@@ -75,8 +92,11 @@ services:
     container_name: aggregator
     hostname: aggregator
     environment:
+      SPRING_CONFIG_IMPORT: configserver:http://localhost:8888
+      SPRING_CLOUD_CONFIG_FAIL_FAST: "true"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
+      - config-server
       - kafka-init-topics
       - collector
     restart: unless-stopped
@@ -87,10 +107,13 @@ services:
     container_name: analyzer
     hostname: analyzer
     environment:
+      SPRING_CONFIG_IMPORT: configserver:http://localhost:8888
+      SPRING_CLOUD_CONFIG_FAIL_FAST: "true"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/telemetry_analyzer
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       GRPC_CLIENT_HUB_ROUTER_ADDRESS: static://host.docker.internal:59090
     depends_on:
+      - config-server
       - postgres
       - kafka-init-topics
     restart: unless-stopped

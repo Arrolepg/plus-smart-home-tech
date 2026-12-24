@@ -1,0 +1,33 @@
+spring:
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: ru.yandex.practicum.kafka.serializer.GeneralAvroSerializer
+      properties:
+        linger.ms: 0
+
+analyzer:
+  kafka:
+    hub-consumer:
+      group-id: analyzer-hub-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: ru.yandex.practicum.kafka.deserializer.HubEventDeserializer
+    snapshot-consumer:
+      group-id: analyzer-snapshot-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: ru.yandex.practicum.kafka.deserializer.SnapshotDeserializer
+    topics:
+      hubs: telemetry.hubs.v1
+      snapshots: telemetry.snapshots.v1
+
+logging:
+  level:
+    root: info
+    ru.yandex.practicum.analyzer: info
+    org.apache.kafka: info
+    kafka: info
+    state.change.logger: info
