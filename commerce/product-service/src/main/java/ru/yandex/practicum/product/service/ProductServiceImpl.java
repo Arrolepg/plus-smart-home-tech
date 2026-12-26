@@ -26,7 +26,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductDto> findAll() {
-        List<Product> products = productRepository.findAllWithFetch();
+        List<Product> products = productRepository.findAllByActiveTrueWithFetch();
 
         return ProductMapper.toListProductDto(products);
     }
@@ -40,14 +40,14 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductDto> findBySearch(String query) {
-        List<Product> products = productRepository.findAllByQueryWithFetch(query.trim());
+        List<Product> products = productRepository.findAllByQueryAndActiveTrueWithFetch(query.trim());
 
         return ProductMapper.toListProductDto(products);
     }
 
     @Override
     public List<ProductDto> findByCategory(Long categoryId) {
-        List<Product> products = productRepository.findAllByCategoryIdWithFetch(categoryId);
+        List<Product> products = productRepository.findAllByCategoryIdAndActiveTrueWithFetch(categoryId);
 
         return ProductMapper.toListProductDto(products);
     }

@@ -29,7 +29,7 @@ public class ProductRepositoryTest {
     @Test
     public void testFindByIdWithFetchFound() {
         Category category = saveCategory(CATEGORY_NAME);
-        Product product = saveProduct(NAME, category);
+        Product product = saveProduct(NAME, category, false);
 
         Optional<Product> result = productRepository.findByIdWithFetch(product.getId());
 
@@ -41,7 +41,7 @@ public class ProductRepositoryTest {
 
     @Test
     public void testFindByIdWithFetchWithoutCategory() {
-        Product product = saveProduct(NAME, null);
+        Product product = saveProduct(NAME, null, true);
 
         Optional<Product> result = productRepository.findByIdWithFetch(product.getId());
 
@@ -55,12 +55,12 @@ public class ProductRepositoryTest {
     }
 
     @Test
-    public void testFindAllWithFetch() {
+    public void testFindAllByActiveTrueWithFetch() {
         Category category = saveCategory(CATEGORY_NAME);
-        saveProduct(NAME, category);
-        saveProduct(OTHER_NAME, null);
+        saveProduct(NAME, category, true);
+        saveProduct(OTHER_NAME, null, true);
 
-        List<Product> result = productRepository.findAllWithFetch();
+        List<Product> result = productRepository.findAllByActiveTrueWithFetch();
 
         assertThat(result).hasSize(2);
         assertThat(result).extracting(Product::getName)
@@ -68,46 +68,70 @@ public class ProductRepositoryTest {
     }
 
     @Test
-    public void testFindAllByQueryWithFetchCaseInsensitive() {
+    public void testFindAllByActiveTrueWithFetchOnlyActive() {
         Category category = saveCategory(CATEGORY_NAME);
-        saveProduct(NAME, category);
-        saveProduct(OTHER_NAME, null);
+        saveProduct(NAME, category, true);
+        saveProduct(OTHER_NAME, null, false);
 
-        List<Product> result = productRepository.findAllByQueryWithFetch("product");
+        List<Product> result = productRepository.findAllByActiveTrueWithFetch();
+
+        assertThat(result).hasSize(1);
+        assertThat(result).extracting(Product::getName)
+                .containsExactlyInAnyOrder(NAME);
+    }
+
+    @Test
+    public void testFindAllByQueryAndActiveTrueWithFetchCaseInsensitive() {
+        Category category = saveCategory(CATEGORY_NAME);
+        saveProduct(NAME, category, true);
+        saveProduct(OTHER_NAME, null, true);
+
+        List<Product> result = productRepository.findAllByQueryAndActiveTrueWithFetch("product");
 
         assertThat(result).hasSize(2);
     }
 
     @Test
-    public void testFindAllByQueryWithFetchPartialMatch() {
+    public void testFindAllByQueryAndActiveTrueWithFetchPartialMatch() {
         Category category = saveCategory(CATEGORY_NAME);
-        saveProduct(NAME, category);
-        saveProduct(OTHER_NAME, null);
+        saveProduct(NAME, category, true);
+        saveProduct(OTHER_NAME, null, true);
 
-        List<Product> result = productRepository.findAllByQueryWithFetch("other");
+        List<Product> result = productRepository.findAllByQueryAndActiveTrueWithFetch("other");
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().getName()).isEqualTo(OTHER_NAME);
     }
 
     @Test
-    public void testFindAllByQueryWithFetchNoMatches() {
-        saveProduct(NAME, null);
+    public void testFindAllByQueryAndActiveTrueWithFetchNoMatches() {
+        saveProduct(NAME, null, true);
 
-        List<Product> result = productRepository.findAllByQueryWithFetch("zzz");
+        List<Product> result = productRepository.findAllByQueryAndActiveTrueWithFetch("zzz");
 
         assertThat(result).isEmpty();
     }
 
     @Test
-    public void testFindAllByCategoryIdWithFetch() {
+    public void testFindAllByQueryAndActiveTrueWithFetchOnlyActive() {
+        Category category = saveCategory(CATEGORY_NAME);
+        saveProduct(NAME, category, true);
+        saveProduct(OTHER_NAME, null, false);
+
+        List<Product> result = productRepository.findAllByQueryAndActiveTrueWithFetch("product");
+
+        assertThat(result).hasSize(1);
+    }
+
+    @Test
+    public void testFindAllByCategoryIdAndActiveTrueWithFetch() {
         Category cat1 = saveCategory("Cat1");
         Category cat2 = saveCategory("Cat2");
-        saveProduct(NAME, cat1);
-        saveProduct(OTHER_NAME, cat1);
-        saveProduct("Third", cat2);
+        saveProduct(NAME, cat1, true);
+        saveProduct(OTHER_NAME, cat1, true);
+        saveProduct("Third", cat2, true);
 
-        List<Product> result = productRepository.findAllByCategoryIdWithFetch(cat1.getId());
+        List<Product> result = productRepository.findAllByCategoryIdAndActiveTrueWithFetch(cat1.getId());
 
         assertThat(result).hasSize(2);
         assertThat(result).extracting(Product::getName)
@@ -115,15 +139,30 @@ public class ProductRepositoryTest {
     }
 
     @Test
-    public void testFindAllByCategoryIdWithFetchOnlyProductsWithCategory() {
+    public void testFindAllByCategoryIdAndActiveTrueWithFetchOnlyProductsWithCategory() {
         Category cat = saveCategory(CATEGORY_NAME);
-        saveProduct(NAME, cat);
-        saveProduct(OTHER_NAME, null);
+        saveProduct(NAME, cat, true);
+        saveProduct(OTHER_NAME, null, true);
 
-        List<Product> result = productRepository.findAllByCategoryIdWithFetch(cat.getId());
+        List<Product> result = productRepository.findAllByCategoryIdAndActiveTrueWithFetch(cat.getId());
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().getName()).isEqualTo(NAME);
+    }
+
+    @Test
+    public void testFindAllByCategoryIdAndActiveTrueWithFetchOnlyActive() {
+        Category cat1 = saveCategory("Cat1");
+        Category cat2 = saveCategory("Cat2");
+        saveProduct(NAME, cat1, true);
+        saveProduct(OTHER_NAME, cat1, false);
+        saveProduct("Third", cat2, true);
+
+        List<Product> result = productRepository.findAllByCategoryIdAndActiveTrueWithFetch(cat1.getId());
+
+        assertThat(result).hasSize(1);
+        assertThat(result).extracting(Product::getName)
+                .containsExactlyInAnyOrder(NAME);
     }
 
     private Category saveCategory(String name) {
@@ -133,14 +172,14 @@ public class ProductRepositoryTest {
         return testEntityManager.persistAndFlush(category);
     }
 
-    private Product saveProduct(String name, Category category) {
+    private Product saveProduct(String name, Category category, Boolean isActive) {
         Product product = Product.builder()
                 .name(name)
                 .description("desc")
                 .price(PRICE)
                 .category(category)
                 .imageUrl("http://example.com/img.png")
-                .active(true)
+                .active(isActive)
                 .build();
         return testEntityManager.persistAndFlush(product);
     }

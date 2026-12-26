@@ -48,7 +48,7 @@ public class ProductServiceImplUnitTest {
     @Test
     public void testFindAll() {
         Product product = createProduct(createCategory());
-        when(productRepository.findAllWithFetch()).thenReturn(List.of(product));
+        when(productRepository.findAllByActiveTrueWithFetch()).thenReturn(List.of(product));
 
         List<ProductDto> result = productService.findAll();
 
@@ -61,7 +61,7 @@ public class ProductServiceImplUnitTest {
                 }
         );
 
-        verify(productRepository).findAllWithFetch();
+        verify(productRepository).findAllByActiveTrueWithFetch();
         verifyNoInteractions(categoryQuery);
     }
 
@@ -94,24 +94,24 @@ public class ProductServiceImplUnitTest {
     @Test
     public void testFindBySearchTrimsQuery() {
         Product product = createProduct(createCategory());
-        when(productRepository.findAllByQueryWithFetch("nam")).thenReturn(List.of(product));
+        when(productRepository.findAllByQueryAndActiveTrueWithFetch("nam")).thenReturn(List.of(product));
 
         List<ProductDto> result = productService.findBySearch("  nam  ");
 
         assertThat(result).hasSize(1);
-        verify(productRepository).findAllByQueryWithFetch("nam");
+        verify(productRepository).findAllByQueryAndActiveTrueWithFetch("nam");
         verifyNoInteractions(categoryQuery);
     }
 
     @Test
     public void testFindByCategory() {
         Product product = createProduct(createCategory());
-        when(productRepository.findAllByCategoryIdWithFetch(CATEGORY_ID)).thenReturn(List.of(product));
+        when(productRepository.findAllByCategoryIdAndActiveTrueWithFetch(CATEGORY_ID)).thenReturn(List.of(product));
 
         List<ProductDto> result = productService.findByCategory(CATEGORY_ID);
 
         assertThat(result).hasSize(1);
-        verify(productRepository).findAllByCategoryIdWithFetch(CATEGORY_ID);
+        verify(productRepository).findAllByCategoryIdAndActiveTrueWithFetch(CATEGORY_ID);
         verifyNoInteractions(categoryQuery);
     }
 

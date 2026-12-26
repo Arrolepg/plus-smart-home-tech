@@ -20,20 +20,23 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             select p from Product as p
             left join fetch p.category
+            where p.active = true
             """)
-    List<Product> findAllWithFetch();
+    List<Product> findAllByActiveTrueWithFetch();
 
     @Query("""
             select p from Product as p
             left join fetch p.category
             where lower(p.name) like lower(concat('%', ?1, '%'))
+            and p.active = true
             """)
-    List<Product> findAllByQueryWithFetch(String query);
+    List<Product> findAllByQueryAndActiveTrueWithFetch(String query);
 
     @Query("""
             select p from Product as p
             join fetch p.category
             where p.category.id = ?1
+            and p.active = true
             """)
-    List<Product> findAllByCategoryIdWithFetch(Long categoryId);
+    List<Product> findAllByCategoryIdAndActiveTrueWithFetch(Long categoryId);
 }
