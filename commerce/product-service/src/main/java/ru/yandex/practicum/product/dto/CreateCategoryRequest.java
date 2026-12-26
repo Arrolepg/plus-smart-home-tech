@@ -12,4 +12,8 @@ public record CreateCategoryRequest(
         @Size(max = 500, message = "Описание не может быть длиннее 500 символов")
         String description
 ) {
+        public CreateCategoryRequest {
+                name = name != null ? name.strip() : null;
+                description = description != null ? description.strip() : null;
+        }
 }

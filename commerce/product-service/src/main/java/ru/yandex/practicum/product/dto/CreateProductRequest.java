@@ -14,6 +14,7 @@ public record CreateProductRequest(
 
         @NotNull(message = "Цена обязательна")
         @DecimalMin(value = "0.01", message = "Цена должна быть больше нуля")
+        @Digits(integer = 10, fraction = 2, message = "Некорректный формат цены")
         BigDecimal price,
 
         Long categoryId,
@@ -21,4 +22,10 @@ public record CreateProductRequest(
         @Size(max = 2048, message = "Ссылка на изображение не может быть длиннее 2048 символов")
         String imageUrl
 ) {
+
+        public CreateProductRequest {
+                name = name != null ? name.strip() : null;
+                description = description != null ? description.strip() : null;
+                imageUrl = imageUrl != null ? imageUrl.strip() : null;
+        }
 }
