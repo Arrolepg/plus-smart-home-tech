@@ -42,7 +42,7 @@ public class ProductServiceIntegrationTest {
     private CategoryRepository categoryRepository;
 
     @Test
-    public void testCreateWithoutCategory() {
+    public void testCreateWithoutCategoryAndActiveTrueAsDefault() {
         ProductDto created = productService.create(
                 new CreateProductRequest(NAME, DESCRIPTION, PRICE, null, IMAGE_URL));
 
@@ -91,7 +91,11 @@ public class ProductServiceIntegrationTest {
     @Test
     public void testFindByIdWithCorrectParam() {
         Category category = categoryRepository.save(
-                Category.builder().name(CATEGORY_NAME).description("d").build());
+                Category.builder()
+                        .name(CATEGORY_NAME)
+                        .description("d")
+                        .build()
+        );
         ProductDto created = productService.create(
                 new CreateProductRequest(NAME, DESCRIPTION, PRICE, category.getId(), IMAGE_URL));
 
@@ -179,7 +183,7 @@ public class ProductServiceIntegrationTest {
     }
 
     @Test
-    public void testUpdateWithNullCategoryClearsCategory() {
+    public void testUpdateWithNullParamsSaveExist() {
         Category category = categoryRepository.save(Category.builder().name(CATEGORY_NAME).build());
         ProductDto created = productService.create(
                 new CreateProductRequest(NAME, DESCRIPTION, PRICE, category.getId(), IMAGE_URL));
@@ -187,7 +191,13 @@ public class ProductServiceIntegrationTest {
         ProductDto updated = productService.update(created.id(),
                 new UpdateProductRequest(null, null, null, null, null, null));
 
-        assertThat(updated.category()).isNull();
-        assertThat(productRepository.findById(created.id()).orElseThrow().getCategory()).isNull();
+        assertAll(
+                () -> assertThat(updated.name()).isEqualTo(created.name()),
+                () -> assertThat(updated.description()).isEqualTo(created.description()),
+                () -> assertThat(updated.price()).isEqualTo(created.price()),
+                () -> assertThat(updated.category().id()).isEqualTo(category.getId()),
+                () -> assertThat(updated.active()).isEqualTo(created.active()),
+                () -> assertThat(updated.imageUrl()).isEqualTo(created.imageUrl())
+        );
     }
 }

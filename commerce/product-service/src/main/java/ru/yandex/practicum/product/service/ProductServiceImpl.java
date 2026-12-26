@@ -96,7 +96,13 @@ public class ProductServiceImpl implements ProductService {
             product.setPrice(price);
         }
 
-        product.setCategory(checkCategory(updateProductRequest.categoryId()));
+        Long categoryId = updateProductRequest.categoryId();
+        if (categoryId != null) {
+            Long currentCategoryId = product.getCategory() != null ? product.getCategory().getId() : null;
+            if (!Objects.equals(currentCategoryId, categoryId)) {
+                product.setCategory(categoryQuery.findCategory(categoryId));
+            }
+        }
 
         String imageUrl = updateProductRequest.imageUrl();
         if (imageUrl != null && !Objects.equals(product.getImageUrl(), imageUrl)) {

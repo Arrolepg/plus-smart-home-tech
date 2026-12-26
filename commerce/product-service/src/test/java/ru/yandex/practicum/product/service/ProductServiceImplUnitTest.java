@@ -143,9 +143,9 @@ public class ProductServiceImplUnitTest {
         Category category = createCategory();
         when(categoryQuery.findCategory(CATEGORY_ID)).thenReturn(category);
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> {
-            Product p = inv.getArgument(0);
-            p.setId(PRODUCT_ID);
-            return p;
+            Product product = inv.getArgument(0);
+            product.setId(PRODUCT_ID);
+            return product;
         });
 
         CreateProductRequest request = new CreateProductRequest(NAME, DESCRIPTION, PRICE, CATEGORY_ID, IMAGE_URL);
@@ -182,7 +182,6 @@ public class ProductServiceImplUnitTest {
         Product product = createProduct(category);
 
         when(productRepository.findByIdWithFetch(PRODUCT_ID)).thenReturn(Optional.of(product));
-        when(categoryQuery.findCategory(CATEGORY_ID)).thenReturn(category);
         when(productRepository.save(any(Product.class))).thenReturn(product);
 
         UpdateProductRequest request = new UpdateProductRequest(
@@ -198,7 +197,7 @@ public class ProductServiceImplUnitTest {
                 () -> assertThat(result.name()).isEqualTo(NEW_NAME)
         );
 
-        verify(categoryQuery).findCategory(CATEGORY_ID);
+        verify(categoryQuery, never()).findCategory(anyLong());
         verify(productRepository).save(product);
     }
 
@@ -208,7 +207,6 @@ public class ProductServiceImplUnitTest {
         Product product = createProduct(category);
 
         when(productRepository.findByIdWithFetch(PRODUCT_ID)).thenReturn(Optional.of(product));
-        when(categoryQuery.findCategory(CATEGORY_ID)).thenReturn(category);
         when(productRepository.save(any(Product.class))).thenReturn(product);
 
         UpdateProductRequest request = new UpdateProductRequest(
@@ -224,12 +222,12 @@ public class ProductServiceImplUnitTest {
                 () -> assertThat(product.getActive()).isTrue()
         );
 
-        verify(categoryQuery).findCategory(CATEGORY_ID);
+        verify(categoryQuery, never()).findCategory(anyLong());
         verify(productRepository).save(product);
     }
 
     @Test
-    public void testUpdateWithNullCategoryClearsCategory() {
+    public void testUpdateWithNullParamsSaveExist() {
         Product product = createProduct(createCategory());
         when(productRepository.findByIdWithFetch(PRODUCT_ID)).thenReturn(Optional.of(product));
         when(productRepository.save(any(Product.class))).thenReturn(product);
@@ -239,8 +237,14 @@ public class ProductServiceImplUnitTest {
 
         ProductDto result = productService.update(PRODUCT_ID, request);
 
-        assertThat(result.category()).isNull();
-        assertThat(product.getCategory()).isNull();
+        assertAll(
+                () -> assertThat(result.name()).isEqualTo(product.getName()),
+                () -> assertThat(result.description()).isEqualTo(product.getDescription()),
+                () -> assertThat(result.price()).isEqualTo(product.getPrice()),
+                () -> assertThat(result.category().id()).isEqualTo(product.getCategory().getId()),
+                () -> assertThat(result.active()).isEqualTo(product.getActive()),
+                () -> assertThat(result.imageUrl()).isEqualTo(product.getImageUrl())
+        );
 
         verify(productRepository).save(product);
         verifyNoInteractions(categoryQuery);
