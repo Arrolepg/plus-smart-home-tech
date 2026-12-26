@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: product-service
+  profiles:
+    active: commerce
+  config:
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+  cloud:
+    config:
+      fail-fast: true

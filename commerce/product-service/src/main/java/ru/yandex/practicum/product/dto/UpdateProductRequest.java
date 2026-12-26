@@ -17,6 +17,7 @@ public record UpdateProductRequest(
 
         Long categoryId,
 
+        @Size(max = 2048, message = "Ссылка на изображение не может быть длиннее 2048 символов")
         String imageUrl,
 
         Boolean active

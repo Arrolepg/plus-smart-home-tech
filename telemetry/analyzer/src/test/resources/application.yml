@@ -1,6 +1,7 @@
 spring:
-  application:
-    name: analyzer
   cloud:
     config:
       enabled: false
+eureka:
+  client:
+    enabled: false

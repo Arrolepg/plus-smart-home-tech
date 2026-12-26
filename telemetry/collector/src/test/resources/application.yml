@@ -1,6 +1,8 @@
 spring:
-  application:
-    name: collector
   cloud:
     config:
       enabled: false
+
+eureka:
+  client:
+    enabled: false

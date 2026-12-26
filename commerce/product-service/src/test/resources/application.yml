@@ -17,3 +17,11 @@ spring:
 eureka:
   client:
     enabled: false
+
+logging:
+  level:
+    root: info
+    ru.yandex.practicum.product: info
+    org.hibernate:
+      sql: info
+      orm.jdbc.bind: info
