@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS categories (
     description VARCHAR(500)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_category_name_lower ON categories (LOWER(name));
+CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_name_lower ON categories (LOWER(name));
 
 CREATE TABLE IF NOT EXISTS products (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -15,5 +15,7 @@ CREATE TABLE IF NOT EXISTS products (
     image_url TEXT,
     active BOOLEAN NOT NULL DEFAULT true,
 
-    CONSTRAINT fk_product_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT
+    CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_products_category_id ON products (category_id);
