@@ -16,21 +16,21 @@ import java.math.BigDecimal;
 public class Product {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
+    private Long id;
 
-    String name;
+    private String name;
 
-    String description;
+    private String description;
 
-    BigDecimal price;
+    private BigDecimal price;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
-    Category category;
+    private Category category;
 
     @Column(name = "image_url")
-    String imageUrl;
+    private String imageUrl;
 
     @Builder.Default
-    Boolean active = true;
+    private Boolean active = true;
 }
