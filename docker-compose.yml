@@ -168,3 +168,21 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+
+  inventory-service:
+    build:
+      context: commerce/inventory-service
+    container_name: inventory-service
+    hostname: inventory-service
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/inventory_db
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
