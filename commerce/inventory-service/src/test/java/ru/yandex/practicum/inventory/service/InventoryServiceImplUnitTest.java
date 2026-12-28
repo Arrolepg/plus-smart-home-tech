@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -50,7 +51,7 @@ public class InventoryServiceImplUnitTest {
         assertAll(
                 () -> assertThat(result).hasSize(1),
                 () -> {
-                    Assertions.assertNotNull(result);
+                    assertNotNull(result);
                     assertThat(result.getFirst().id()).isEqualTo(INVENTORY_ID);
                     assertThat(result.getFirst().productId()).isEqualTo(PRODUCT_ID);
                     assertThat(result.getFirst().quantity()).isEqualTo(QUANTITY);

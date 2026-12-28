@@ -21,6 +21,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @DataJpaTest(showSql = false)
 @Import({ProductServiceImpl.class, CategoryQueryImpl.class})
@@ -72,7 +73,7 @@ public class ProductServiceIntegrationTest {
                 () -> assertThat(created.id()).isNotNull(),
                 () -> assertThat(created.category()).isNotNull(),
                 () -> {
-                    Assertions.assertNotNull(created.category());
+                    assertNotNull(created.category());
                     assertThat(created.category().id()).isEqualTo(category.getId());
                     assertThat(created.category().name()).isEqualTo(CATEGORY_NAME);
                 }

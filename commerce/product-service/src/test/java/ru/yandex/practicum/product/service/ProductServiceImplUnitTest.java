@@ -23,6 +23,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -55,7 +56,7 @@ public class ProductServiceImplUnitTest {
         assertAll(
                 () -> assertThat(result).hasSize(1),
                 () -> {
-                    Assertions.assertNotNull(result);
+                    assertNotNull(result);
                     assertThat(result.getFirst().id()).isEqualTo(PRODUCT_ID);
                     assertThat(result.getFirst().name()).isEqualTo(NAME);
                 }
@@ -155,7 +156,7 @@ public class ProductServiceImplUnitTest {
                 () -> assertThat(result.id()).isEqualTo(PRODUCT_ID),
                 () -> assertThat(result.category()).isNotNull(),
                 () -> {
-                    Assertions.assertNotNull(result.category());
+                    assertNotNull(result.category());
                     assertThat(result.category().id()).isEqualTo(CATEGORY_ID);
                 }
         );

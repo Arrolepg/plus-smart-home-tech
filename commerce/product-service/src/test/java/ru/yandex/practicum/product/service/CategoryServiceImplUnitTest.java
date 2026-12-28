@@ -20,6 +20,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -48,7 +49,7 @@ public class CategoryServiceImplUnitTest {
         assertAll(
                 () -> assertThat(result).hasSize(1),
                 () -> {
-                    Assertions.assertNotNull(result);
+                    assertNotNull(result);
                     assertThat(result.getFirst().id()).isEqualTo(ID);
                     assertThat(result.getFirst().name()).isEqualTo(NAME);
                 }
