@@ -18,4 +18,4 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_products_category_id ON products (category_id);
+CREATE INDEX IF NOT EXISTS idx_products_category_id ON products (category_id);
