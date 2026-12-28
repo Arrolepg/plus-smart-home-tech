@@ -160,6 +160,7 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/product_db
+      MANAGEMENT_SERVER_PORT: 8081
     depends_on:
       config-server:
         condition: service_healthy
@@ -167,6 +168,11 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:8081/actuator/health || exit 1" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   inventory-service:
@@ -178,6 +184,7 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/inventory_db
+      MANAGEMENT_SERVER_PORT: 8081
     depends_on:
       config-server:
         condition: service_healthy
@@ -185,6 +192,11 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:8081/actuator/health || exit 1" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   order-service:
@@ -196,6 +208,7 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_db
+      MANAGEMENT_SERVER_PORT: 8081
     depends_on:
       config-server:
         condition: service_healthy
@@ -203,4 +216,9 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:8081/actuator/health || exit 1" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
