@@ -1,4 +1,3 @@
-# Тестовая конфигурация: H2 вместо PostgreSQL.
 spring:
   cloud:
     config:
