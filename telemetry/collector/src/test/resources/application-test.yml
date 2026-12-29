@@ -1,0 +1,21 @@
+spring:
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: ru.yandex.practicum.kafka.serializer.GeneralAvroSerializer
+      properties:
+        linger.ms: 0
+
+collector:
+  kafka:
+    topics:
+      sensors: telemetry.sensors.v1
+      hubs: telemetry.hubs.v1
+
+logging:
+  level:
+    root: info
+    ru.yandex.practicum.collector: info
+    org.apache.kafka: info
+    kafka: info
+    state.change.logger: info

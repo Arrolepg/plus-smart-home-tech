@@ -1,0 +1,13 @@
+grpc:
+  server:
+    in-process-name: test-collector
+    port: -1
+  client:
+    collector:
+      address: in-process:test-collector
+      negotiation-type: plaintext
+
+logging:
+  level:
+    root: info
+    ru.yandex.practicum.collector: info
