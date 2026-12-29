@@ -31,16 +31,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public List<OrderDto> findAll() {
         List<Order> orders = orderRepository.findAll();
-        if (orders.isEmpty()) {
-            return List.of();
-        }
-        List<Long> orderIds = extractOrderIds(orders);
 
-        List<OrderItem> orderItems = orderItemRepository.findAllByOrderIdIn(orderIds);
-
-        Map<Long, List<OrderItemDto>> orderItemsDtoMap = extractOrderItemsDtoMap(orderItems);
-
-        return OrderMapper.toListOrderDto(orders, orderItemsDtoMap);
+        return mapOrdersToDto(orders);
     }
 
     @Override
@@ -54,15 +46,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public List<OrderDto> findByEmail(String email) {
         List<Order> orders = orderRepository.findAllByCustomerEmail(email);
-        if (orders.isEmpty()) {
-            return List.of();
-        }
-        List<Long> orderIds = extractOrderIds(orders);
 
-        List<OrderItem> orderItems = orderItemRepository.findAllByOrderIdIn(orderIds);
-        Map<Long, List<OrderItemDto>> orderItemsDtoMap = extractOrderItemsDtoMap(orderItems);
-
-        return OrderMapper.toListOrderDto(orders, orderItemsDtoMap);
+        return mapOrdersToDto(orders);
     }
 
     @Override
@@ -74,7 +59,7 @@ public class OrderServiceImpl implements OrderService {
         fillOrder(order, orderItems);
 
         Order savedOrder = orderRepository.save(order);
-        fillOrderItems(orderItems, order);
+        fillOrderItems(orderItems, savedOrder);
 
         List<OrderItem> savedOrderItems = orderItemRepository.saveAll(orderItems);
 
@@ -98,6 +83,18 @@ public class OrderServiceImpl implements OrderService {
 
     private void fillOrderItems(List<OrderItem> orderItems, Order order) {
         orderItems.forEach(orderItem -> orderItem.setOrder(order));
+    }
+
+    private List<OrderDto> mapOrdersToDto(List<Order> orders) {
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+        List<Long> orderIds = extractOrderIds(orders);
+
+        List<OrderItem> orderItems = orderItemRepository.findAllByOrderIdIn(orderIds);
+        Map<Long, List<OrderItemDto>> orderItemsDtoMap = extractOrderItemsDtoMap(orderItems);
+
+        return OrderMapper.toListOrderDto(orders, orderItemsDtoMap);
     }
 
     private List<Long> extractOrderIds(List<Order> orders) {
